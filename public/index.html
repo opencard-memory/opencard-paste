@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenCard Paste — 코드·텍스트 공유</title>
+<meta name="description" content="OpenCard Paste(paste.opencard.uk) — 코드와 텍스트를 로그인 없이 빠르게 공유하세요. 구문 강조와 줄 번호, 만료 시간, 비밀번호 보호, 1회 열람, OpenCard One 내 페이스트 관리 (KO/EN).">
+<meta name="keywords" content="OpenCard Paste, paste.opencard.uk, 코드 공유, 텍스트 공유, pastebin, syntax highlight, OpenCard One, OpenCard">
+<meta name="theme-color" content="#060a13">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://paste.opencard.uk/">
+<link rel="alternate" hreflang="ko" href="https://paste.opencard.uk/">
+<link rel="alternate" hreflang="en" href="https://paste.opencard.uk/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://paste.opencard.uk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpenCard Paste">
+<meta property="og:title" content="OpenCard Paste — 코드·텍스트 공유">
+<meta property="og:description" content="코드와 텍스트를 로그인 없이 빠르게 공유하세요. 구문 강조, 만료 시간, 비밀번호 보호, 1회 열람.">
+<meta property="og:url" content="https://paste.opencard.uk/">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="OpenCard Paste">
+<meta name="twitter:description" content="코드와 텍스트를 빠르게 공유하는 OpenCard 서비스">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/styles.css?v=3">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/" aria-label="OpenCard Paste">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L4 12l5 6"/><path d="M15 6l5 6-5 6"/><path d="M13.5 4l-3 16"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>OpenCard Paste</strong>
+        <span class="brand-sub" data-i18n="brandSub">코드·텍스트 공유</span>
+      </span>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a class="topnav-link" href="/" data-nav="home" data-i18n="navNew">새 페이스트</a>
+      <a class="topnav-link" href="/explore" data-nav="explore" data-i18n="navExplore">공개 페이스트</a>
+      <a class="topnav-link" href="/mine" data-nav="mine" data-i18n="navMine">내 페이스트</a>
+    </nav>
+    <div class="topbar-right">
+      <button type="button" class="one-chip" id="oneChip" data-i18n="oneLogin">OpenCard One 로그인</button>
+      <div class="lang-switch" role="group" aria-label="Language / 언어">
+        <button type="button" data-lang="ko" aria-pressed="true">KO</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <!-- ========== Home / Create ========== -->
+  <section id="view-home" class="view hidden">
+    <section class="card hero">
+      <span class="hero-kicker" data-i18n="heroKicker">OpenCard Paste · paste.opencard.uk</span>
+      <h1 data-i18n="heroTitle">코드와 텍스트를 빠르게 공유하세요</h1>
+      <p class="hero-sub" data-i18n="heroSub">로그인 없이 바로 만들고, 링크 하나로 공유하세요. 만료 시간·비밀번호·1회 열람까지 지원해요.</p>
+    </section>
+
+    <div class="home-grid">
+      <section class="card editor-card">
+        <form id="pasteForm" novalidate>
+          <div class="field">
+            <label for="pasteTitle" data-i18n="titleLabel">제목 (선택)</label>
+            <input type="text" id="pasteTitle" maxlength="120" autocomplete="off" data-i18n-ph="titlePh" placeholder="제목 (선택)">
+          </div>
+          <div class="opts-grid">
+            <div class="field">
+              <label for="pasteLang" data-i18n="langLabel">언어</label>
+              <select id="pasteLang"></select>
+            </div>
+            <div class="field">
+              <label for="pasteExpiry" data-i18n="expiryLabel">만료</label>
+              <select id="pasteExpiry"></select>
+            </div>
+            <div class="field">
+              <label for="pasteVisibility" data-i18n="visibilityLabel">공개 범위</label>
+              <select id="pasteVisibility"></select>
+            </div>
+            <div class="field">
+              <label for="pasteAccess" data-i18n="accessLabel">접근 보호</label>
+              <select id="pasteAccess"></select>
+            </div>
+          </div>
+          <p class="hint" id="visHint"></p>
+          <div class="field hidden" id="pwField">
+            <label for="pastePassword" data-i18n="passwordLabel">비밀번호</label>
+            <input type="password" id="pastePassword" maxlength="128" autocomplete="new-password" data-i18n-ph="passwordPh" placeholder="비밀번호 (4자 이상)">
+          </div>
+          <p class="hint warn hidden" id="ownerHint" data-i18n="ownerLoginHint">작성자만 열람하려면 OpenCard One으로 로그인해 주세요.</p>
+          <label class="check-row"><input type="checkbox" id="pasteBurn"> <span data-i18n="burnLabel">1회 열람 후 삭제 (Burn after reading)</span></label>
+          <div class="field">
+            <label for="pasteContent" data-i18n="contentLabel">내용</label>
+            <textarea id="pasteContent" spellcheck="false" autocapitalize="off" autocomplete="off" data-i18n-ph="contentPh" placeholder="여기에 코드나 텍스트를 붙여넣으세요…"></textarea>
+            <div class="editor-meta"><span id="charCount"></span><span data-i18n="shortcutHint">Ctrl+Enter로 만들기</span></div>
+          </div>
+          <p class="form-msg" id="formMsg" role="alert"></p>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="createBtn"><span data-i18n="createBtn">페이스트 만들기</span></button>
+            <button type="button" class="btn ghost" id="clearBtn" data-i18n="clearBtn">비우기</button>
+          </div>
+          <p class="fine" data-i18n="loginNote">로그인 없이도 바로 만들 수 있어요. OpenCard One으로 로그인하면 내 페이스트 목록·삭제 관리가 편해져요.</p>
+        </form>
+      </section>
+
+      <aside class="home-side">
+        <section class="card side-card">
+          <div class="side-head">
+            <h2 data-i18n="recentPublic">최근 공개 페이스트</h2>
+            <a href="/explore" class="side-more" data-i18n="viewAll">전체 보기</a>
+          </div>
+          <div id="homePublicList" class="paste-mini-list"><p class="muted small" data-i18n="loading">불러오는 중…</p></div>
+        </section>
+        <section class="card side-card">
+          <h2 data-i18n="featuresTitle">주요 기능</h2>
+          <ul class="feature-list">
+            <li data-i18n="feat1">16개 언어 구문 강조 + 줄 번호</li>
+            <li data-i18n="feat2">10분부터 만료 없음까지 만료 시간 선택</li>
+            <li data-i18n="feat3">공개 · 비공개 링크 · 비밀번호 · 작성자만</li>
+            <li data-i18n="feat4">1회 열람 후 삭제 (Burn after reading)</li>
+            <li data-i18n="feat5">원클릭 복사 · Raw · 다운로드</li>
+            <li data-i18n="feat6">OpenCard One으로 어느 기기에서든 내 페이스트 관리</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== View paste ========== -->
+  <section id="view-paste" class="view hidden">
+    <div id="pasteViewRoot"></div>
+  </section>
+
+  <!-- ========== Explore ========== -->
+  <section id="view-explore" class="view hidden">
+    <div class="page-head">
+      <h1 data-i18n="exploreTitle">공개 페이스트</h1>
+      <p class="muted" data-i18n="exploreSub">누구나 볼 수 있게 공개된 최신 페이스트예요.</p>
+    </div>
+    <div id="exploreList" class="paste-list"></div>
+  </section>
+
+  <!-- ========== Mine ========== -->
+  <section id="view-mine" class="view hidden">
+    <div class="page-head">
+      <h1 data-i18n="mineTitle">내 페이스트</h1>
+      <p class="muted" data-i18n="mineSub">이 브라우저에서 만든 페이스트와 OpenCard One 계정으로 만든 페이스트를 관리할 수 있어요.</p>
+    </div>
+    <section class="card mine-card">
+      <div class="mine-head">
+        <div class="mine-head-text">
+          <h2 data-i18n="oneMineTitle">OpenCard One 내 페이스트</h2>
+          <p class="muted small" id="mineOneSub"></p>
+        </div>
+        <div class="mine-head-actions">
+          <button type="button" class="btn" id="mineOneLoginBtn" data-i18n="oneLogin">OpenCard One 로그인</button>
+          <button type="button" class="btn ghost hidden" id="mineOneLogoutBtn" data-i18n="logoutBtn">로그아웃</button>
+        </div>
+      </div>
+      <div id="mineOneList" class="paste-list"></div>
+    </section>
+    <section class="card mine-card">
+      <div class="mine-head">
+        <div class="mine-head-text">
+          <h2 data-i18n="localMineTitle">이 브라우저에서 만든 페이스트</h2>
+          <p class="muted small" data-i18n="localMineSub">이 브라우저에 저장된 관리 토큰으로 삭제할 수 있어요. 다른 기기에서는 보이지 않아요.</p>
+        </div>
+      </div>
+      <div id="mineLocalList" class="paste-list"></div>
+    </section>
+  </section>
+
+  <!-- ========== 404 ========== -->
+  <section id="view-notfound" class="view hidden">
+    <section class="card hero center">
+      <h1>404</h1>
+      <p class="hero-sub" data-i18n="notFoundPage">페이지를 찾을 수 없습니다.</p>
+      <a class="btn primary" href="/" data-i18n="newPaste">새 페이스트</a>
+    </section>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <nav class="footer-links" aria-label="Footer">
+      <a href="https://www.opencard.uk" target="_blank" rel="noopener">www.opencard.uk</a>
+      <a href="https://account.opencard.uk" target="_blank" rel="noopener">OpenCard One</a>
+      <a href="https://cloud.opencard.uk" target="_blank" rel="noopener">OpenCard Cloud</a>
+      <a href="/terms" data-i18n="footerTerms">이용약관</a>
+      <a href="/privacy" data-i18n="footerPrivacy">개인정보처리방침</a>
+      <a href="mailto:cloud@opencard.uk">cloud@opencard.uk</a>
+    </nav>
+    <span class="footer-copy">© 2026 OpenCard · paste.opencard.uk</span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/highlight.js?v=3"></script>
+<script src="/app.js?v=3"></script>
+</body>
+</html>

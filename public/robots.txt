@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /raw/
+Disallow: /download/
+Disallow: /p/
+Disallow: /mine
+Disallow: /oauth/
+
+Sitemap: https://paste.opencard.uk/sitemap.xml

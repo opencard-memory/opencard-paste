@@ -1,0 +1,11 @@
+{
+  "name": "opencard-paste",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenCard Paste — paste.opencard.uk (Cloudflare Workers + KV, syntax-highlighted code & text sharing)",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 scripts/build.py",
+    "deploy": "python3 scripts/deploy.py"
+  }
+}
