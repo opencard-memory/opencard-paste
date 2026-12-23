@@ -61,7 +61,7 @@ const ASSET_TYPES = {
 
 const PAGE_CSP =
   "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; " +
-  "connect-src 'self' https://account.opencard.uk https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+  "connect-src 'self' https://koreabrawl.duckdns.org https://account.opencard.uk https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
 
 const enc = new TextEncoder();
 
@@ -644,7 +644,7 @@ async function handleFetch(request, env) {
   if (/^\/p\/[A-Za-z0-9]{6,16}$/.test(path)) {
     return serveAsset("/index.html", { "X-Robots-Tag": "noindex, nofollow" }) || new Response("Not Found", { status: 404 });
   }
-  if (path === "/robots.txt" || path === "/sitemap.xml" || path === "/favicon.svg" || path === "/styles.css" || path === "/app.js" || path === "/highlight.js" || path === "/legal.js" || path === "/404.html") {
+  if (path === "/robots.txt" || path === "/sitemap.xml" || path === "/favicon.svg" || path === "/styles.css" || path === "/app.js" || path === "/highlight.js" || path === "/legal.js" || path === "/maint.js" || path === "/404.html") {
     return serveAsset(path) || new Response("Not Found", { status: 404 });
   }
 
