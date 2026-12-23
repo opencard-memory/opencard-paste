@@ -16,3 +16,7 @@ custom_domain = false
 
 [vars]
 SITE_URL = "https://paste.opencard.uk"
+
+# Secrets (set with `wrangler secret put`, never committed):
+#   UPSTASH_REDIS_REST_URL    — Upstash Redis REST URL (opencard-edge: burn claims, rate limits)
+#   UPSTASH_REDIS_REST_TOKEN  — Upstash Redis REST token (opencard-edge)

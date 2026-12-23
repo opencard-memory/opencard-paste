@@ -3,9 +3,12 @@
 
 Required environment variables (kept in the vault, never in the repo):
   CLOUDFLARE_STATUS_TOKEN   Cloudflare API token (Workers Scripts/KV Edit + opencard.uk DNS/Workers Routes Edit)
+  UPSTASH_REDIS_REST_URL    Upstash Redis REST URL (opencard-edge, vault)
+  UPSTASH_REDIS_REST_TOKEN  Upstash Redis REST token (opencard-edge, vault)
 
 Usage:
-  CLOUDFLARE_STATUS_TOKEN="$CLOUDFLARE_STATUS_TOKEN" python3 scripts/deploy.py
+  CLOUDFLARE_STATUS_TOKEN="$CLOUDFLARE_STATUS_TOKEN" UPSTASH_REDIS_REST_URL="$UPSTASH_REDIS_REST_URL" \
+  UPSTASH_REDIS_REST_TOKEN="$UPSTASH_REDIS_REST_TOKEN" python3 scripts/deploy.py
 """
 import json
 import os
@@ -27,6 +30,8 @@ KV_TITLE = "opencard-paste"
 HOSTNAME = "paste.opencard.uk"
 SUBDOMAIN = "paste"
 TOKEN = os.environ.get("CLOUDFLARE_STATUS_TOKEN", "")
+UPSTASH_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "")
+UPSTASH_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
 
 
 def multipart(fields):
@@ -90,6 +95,8 @@ def upload_worker(kv_id):
         "bindings": [
             {"type": "kv_namespace", "name": "PASTE_KV", "namespace_id": kv_id},
             {"type": "plain_text", "name": "SITE_URL", "text": "https://paste.opencard.uk"},
+            {"type": "secret_text", "name": "UPSTASH_REDIS_REST_URL", "text": UPSTASH_URL},
+            {"type": "secret_text", "name": "UPSTASH_REDIS_REST_TOKEN", "text": UPSTASH_TOKEN},
         ],
     }
     body, ctype = multipart([
@@ -143,8 +150,8 @@ def ensure_route():
 
 
 def main():
-    if not TOKEN:
-        raise SystemExit("missing env: CLOUDFLARE_STATUS_TOKEN")
+    if not TOKEN or not UPSTASH_URL or not UPSTASH_TOKEN:
+        raise SystemExit("missing env: CLOUDFLARE_STATUS_TOKEN / UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN")
     kv_id = ensure_kv()
     print("kv namespace:", kv_id)
     upload_worker(kv_id)

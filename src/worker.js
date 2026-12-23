@@ -168,6 +168,61 @@ function asciiFilename(name) {
   return name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_") || "paste.txt";
 }
 
+/* ---------- Upstash Redis (REST) — burn claims + rate limits ---------- */
+
+const REDIS_TIMEOUT_MS = 2500;
+const BURN_MARKER_MAX_TTL = 30 * 24 * 60 * 60;
+
+function redisConfigured(env) {
+  return !!(env && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN);
+}
+
+// Pipelined POST to `<url>/pipeline`. Returns an array of results, or null on any failure
+// (not configured, network/timeout, HTTP error, Upstash quota, Redis command error) so the
+// caller can fall back to Workers KV. A Redis null reply is preserved as null in the array.
+async function redisPipeline(env, commands) {
+  if (!redisConfigured(env)) return null;
+  const base = String(env.UPSTASH_REDIS_REST_URL).replace(/\/+$/, "");
+  try {
+    const res = await fetch(base + "/pipeline", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + env.UPSTASH_REDIS_REST_TOKEN,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(commands.map((c) => c.map(String))),
+      signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) return null;
+    const out = [];
+    for (const item of data) {
+      if (!item || typeof item !== "object" || Object.prototype.hasOwnProperty.call(item, "error")) return null;
+      out.push(item.result === undefined ? null : item.result);
+    }
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* Atomic burn-after-reading claim: the first viewer wins `SET <key> 1 NX EX <ttl>`.
+ * Returns "claimed" (first view), "already" (someone else already read it) or
+ * "unavailable" (Upstash not configured / failed -> use the legacy KV behavior). */
+async function claimBurnView(env, paste) {
+  if (!redisConfigured(env)) return "unavailable";
+  const now = Date.now();
+  let ttl = 7 * 24 * 60 * 60;
+  if (paste.expiresAt) {
+    const sec = Math.ceil((paste.expiresAt - now) / 1000);
+    if (Number.isFinite(sec) && sec > 0) ttl = Math.min(Math.max(sec, 60), BURN_MARKER_MAX_TTL);
+  }
+  const r = await redisPipeline(env, [["SET", "oc:paste:burn:" + paste.id, "1", "NX", "EX", String(ttl)]]);
+  if (!r) return "unavailable";
+  return r[0] === "OK" ? "claimed" : "already";
+}
+
 /* ---------- KV helpers ---------- */
 
 async function putPaste(env, paste) {
@@ -198,7 +253,22 @@ async function loadPaste(env, id) {
   return { paste };
 }
 
+// Atomic fixed-window rate limit in Upstash Redis (INCR + EXPIRE NX).
+async function bumpRateRedis(env, key, limit, ttlSec) {
+  const r = await redisPipeline(env, [
+    ["INCR", "oc:paste:" + key],
+    ["EXPIRE", "oc:paste:" + key, String(ttlSec), "NX"],
+  ]);
+  if (!r) return null;
+  const n = parseInt(r[0], 10);
+  if (!Number.isFinite(n)) return null;
+  return n <= limit;
+}
+
 async function bumpRate(env, key, limit, ttlSec) {
+  const viaRedis = await bumpRateRedis(env, key, limit, ttlSec);
+  if (viaRedis !== null) return viaRedis;
+  // Upstash unavailable: fall back to the original KV counter.
   const raw = await env.PASTE_KV.get(key);
   const cur = parseInt(raw || "0", 10) || 0;
   if (cur >= limit) return false;
@@ -389,6 +459,10 @@ async function serveContent(env, paste, owned) {
   const burned = !!paste.burn;
   const views = (Number(paste.views) || 0) + 1;
   if (burned) {
+    // True single-view burn: only the viewer that wins the atomic Redis claim gets content.
+    // A concurrent second reader whose KV copy has not caught up yet gets 410 instead.
+    const claim = await claimBurnView(env, paste);
+    if (claim === "already") return json({ ok: false, error: "already_burned" }, 410);
     await deletePaste(env, paste);
   } else {
     paste.views = views;
@@ -535,6 +609,8 @@ async function handleRaw(request, env, id, url, method) {
   const content = paste.content;
   if (method !== "HEAD") {
     if (paste.burn) {
+      const claim = await claimBurnView(env, paste);
+      if (claim === "already") return rawText("410 Gone — this burn-after-reading paste has already been viewed.", 410);
       await deletePaste(env, paste);
     } else {
       paste.views = (Number(paste.views) || 0) + 1;

@@ -67,7 +67,7 @@ scripts/deploy.py    Cloudflare REST API로 KV·Worker·DNS(AAAA 100::)·Route(p
 `access`: `public` | `password` | `owner` (`private`은 `password` 또는 `owner`만 허용, `owner`는 OpenCard One 로그인 필요)
 
 ### 오류 코드
-`content_required`, `content_too_large`(256 KiB 초과), `password_required`(4자 미만), `password_too_long`, `login_required`, `invalid_token`, `invalid_access`, `bad_password`, `rate_limited`, `not_found`, `expired`(410), `forbidden`
+`content_required`, `content_too_large`(256 KiB 초과), `password_required`(4자 미만), `password_too_long`, `login_required`, `invalid_token`, `invalid_access`, `bad_password`, `rate_limited`, `not_found`, `expired`(410), `already_burned`(410), `forbidden`
 
 ## KV 데이터 모델
 
@@ -76,8 +76,14 @@ scripts/deploy.py    Cloudflare REST API로 KV·Worker·DNS(AAAA 100::)·Route(p
 | `paste:<id>` | 페이스트 JSON(본문·메타·PBKDF2 해시·소유자 sub·관리 토큰 해시·조회 수) | 만료 시각을 KV `expiration`으로 설정하고 조회 시에도 확인 |
 | `u:<sha256(sub) 앞 40자>:<id>` | 목록용 메타 JSON | OpenCard One 로그인 사용자의 "내 페이스트" |
 | `pub:<15자리 createdAt>:<id>` | 공개 목록 메타 JSON(+200자 미리보기) | Public·비밀번호 없음·1회 열람 아님 |
-| `rl:c:<ipHash>:<hourBucket>` | 생성 요청 횟수 | 시간당 60회, IP 원문 대신 해시 |
-| `rl:u:<id>:<ipHash>:<minBucket>` | 비밀번호 시도 횟수 | 분당 20회 |
+| `rl:c:<ipHash>:<hourBucket>` | 생성 요청 횟수 | 시간당 60회, IP 원문 대신 해시 (Upstash 사용 시에는 Redis 키 `oc:paste:rl:c:…`) |
+| `rl:u:<id>:<ipHash>:<minBucket>` | 비밀번호 시도 횟수 | 분당 20회 (Upstash 사용 시에는 Redis 키 `oc:paste:rl:u:…`) |
+
+### Upstash Redis (`opencard-edge`) — 1회 열람 원자성 · Rate Limit
+
+- **1회 열람(burn-after-reading)**: 첫 열람에서 `SET oc:paste:burn:<id> 1 NX EX <ttl>`로 원자적 소유권을 얻은 요청만 내용을 받습니다. 동시에 들어온 두 번째 요청이나 KV 전파가 느려 페이스트가 아직 보이는 요청은 `410 already_burned`를 받습니다. 승자만 KV에서 페이스트를 삭제합니다.
+- **Rate Limit**: 생성(시간당 60회)·비밀번호 해제(분당 20회)를 Upstash `INCR` + `EXPIRE NX`로 셉니다.
+- **폴백**: Upstash가 설정되지 않았거나 요청이 실패하면 기존 KV 카운터/삭제 동작으로 자동 폴백합니다(동시 열람 원자성은 그때 KV 한계를 따릅니다).
 
 - ID: 혼동하기 쉬운 문자(0/O/1/l/I)를 뺀 8자리 랜덤(alphabet 56자)
 - 관리 토큰: 24바이트 랜덤(base64url), 서버에는 SHA-256 해시만 저장
@@ -114,12 +120,16 @@ scripts/deploy.py    Cloudflare REST API로 KV·Worker·DNS(AAAA 100::)·Route(p
 python3 scripts/build.py
 
 # 2) Cloudflare 배포 (KV·Worker·DNS AAAA 100::·Worker Route)
-CLOUDFLARE_STATUS_TOKEN="$CLOUDFLARE_STATUS_TOKEN" python3 scripts/deploy.py
+CLOUDFLARE_STATUS_TOKEN="$CLOUDFLARE_STATUS_TOKEN" \
+UPSTASH_REDIS_REST_URL="$UPSTASH_REDIS_REST_URL" \
+UPSTASH_REDIS_REST_TOKEN="$UPSTASH_REDIS_REST_TOKEN" \
+python3 scripts/deploy.py
 ```
 
 - Cloudflare 계정 `c8d5330266914c4549b5ae3da3c9ecc0`, 존 `opencard.uk`(`b58b38737d539b37cc30974e150d837d`)
 - KV 네임스페이스 `opencard-paste` → 바인딩 `PASTE_KV`
 - Worker `opencard-paste`, 라우트 `paste.opencard.uk/*`, DNS `paste` AAAA `100::` (proxied)
+- Upstash Redis `opencard-edge` (Tokyo `ap-northeast-1`, Free) — `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` 비밀 바인딩
 
 ## 제한
 
